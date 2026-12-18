@@ -199,30 +199,54 @@ if ($erreur === null) {
     }
 }
     
-    // ENREGISTREMENT DE LA RÉSERVATION
-    
+        // ==========================================
+    // R5 : CALCUL DU MONTANT DE LA RÉSERVATION
+    // ==========================================
 
     if ($erreur === null) {
 
-        // 5. Préparer la requête SQL.
+        // Récupérer le prix du menu.
+        $stmtPrix = $pdo->prepare(
+            'SELECT prix FROM menus WHERE code = :menu'
+        );
+        $stmtPrix->execute([':menu' => $menu]);
+
+        $prixMenu = (int) $stmtPrix->fetchColumn();
+
+        // Calculer le nombre de jours.
+        $nombreJours = $debut->diff($fin)->days + 1;
+
+        // Calculer le prix de base.
+        $montantBase = $nombreCouverts * $nombreJours * $prixMenu;
+
+        // Calculer le délai de réservation.
+        $delai = $reference->diff($debut)->days;
+
+        // Ajouter 10 % si le délai est entre 2 et 4 jours.
+        $montant = $montantBase;
+
+        if ($delai >= 2 && $delai <= 4) {
+            $montant = intdiv($montantBase * 110, 100);
+        }
+
+        // Enregistrer la réservation avec son montant.
         $sql = "INSERT INTO reservations
                 (client, menu, couverts, date_debut, date_fin, montant, date_reservation)
                 VALUES
-                (:client, :menu, :couverts, :date_debut, :date_fin, 0, :date_reservation)";
+                (:client, :menu, :couverts, :date_debut, :date_fin, :montant, :date_reservation)";
 
         $stmt = $pdo->prepare($sql);
 
-        // 6. Exécuter la requête.
         $stmt->execute([
             ':client' => $client,
             ':menu' => $menu,
             ':couverts' => $nombreCouverts,
             ':date_debut' => $dateDebut,
             ':date_fin' => $dateFin,
+            ':montant' => $montant,
             ':date_reservation' => $dateJour
         ]);
     }
-
     // 7. Récupérer la liste actualisée des réservations.
     $reservations = $pdo->query(
         'SELECT * FROM reservations ORDER BY date_debut, id'
