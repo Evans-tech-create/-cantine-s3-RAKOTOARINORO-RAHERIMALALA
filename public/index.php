@@ -44,9 +44,9 @@ Flight::route('POST /reserver', function () {
     // 4. Se connecter à la base de données.
     $pdo = Database::connexion();
 
-    // ==========================================
+    
     // R1 : VALIDATION DES INFORMATIONS
-    // ==========================================
+    
 
     // 4.1 Vérifier le nom du client.
     $longueurClient = preg_match_all('/./us', $client);
@@ -78,9 +78,9 @@ Flight::route('POST /reserver', function () {
             $erreur = "Le menu sélectionné n'existe pas.";
         }
     }
-    // ==========================================
+    
 // R2 : VALIDATION DES DATES
-// ==========================================
+
 
 if ($erreur === null) {
 
@@ -128,9 +128,79 @@ if ($erreur === null) {
         }
     }
 }
-    // ==========================================
+
+
+// R3 : DÉLAI MINIMUM DE RÉSERVATION
+
+
+if ($erreur === null) {
+
+    // Transformer la date de référence en objet DateTime.
+    $reference = DateTime::createFromFormat('!Y-m-d', $dateJour);
+
+    if ($reference === false) {
+
+        $erreur = "La date de référence est invalide.";
+
+    } else {
+
+        // Calculer la première date autorisée.
+        $dateMinimum = clone $reference;
+        $dateMinimum->modify('+2 days');
+
+        // Vérifier que la réservation commence suffisamment tard.
+        if ($debut < $dateMinimum) {
+
+            $erreur = "La réservation doit commencer au moins 2 jours après la date de référence.";
+        }
+    }
+}
+
+
+// R4 : LIMITE DE 120 COUVERTS PAR JOUR
+
+
+if ($erreur === null) {
+
+    // Parcourir chaque jour de la réservation.
+    $jour = clone $debut;
+
+    while ($jour <= $fin) {
+
+        $dateVerifiee = $jour->format('Y-m-d');
+
+        // Calculer les couverts déjà réservés pour ce jour.
+        $sql = "
+            SELECT COALESCE(SUM(couverts), 0)
+            FROM reservations
+            WHERE statut = 'confirmee'
+            AND date_debut <= :date
+            AND date_fin >= :date
+        ";
+
+        $stmt = $pdo->prepare($sql);
+
+        $stmt->execute([
+            ':date' => $dateVerifiee
+        ]);
+
+        $couvertsExistants = (int) $stmt->fetchColumn();
+
+        // Vérifier si la nouvelle réservation dépasse la limite.
+        if ($couvertsExistants + $nombreCouverts > 120) {
+
+            $erreur = "La capacité maximale de 120 couverts est dépassée le " . $dateVerifiee . ".";
+
+            break;
+        }
+
+        // Passer au jour suivant.
+        $jour->modify('+1 day');
+    }
+}
+    
     // ENREGISTREMENT DE LA RÉSERVATION
-    // ==========================================
+    
 
     if ($erreur === null) {
 
