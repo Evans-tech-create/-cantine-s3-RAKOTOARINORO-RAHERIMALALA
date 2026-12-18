@@ -4,10 +4,10 @@
 
 | | Nom et prénom | Numéro d'étudiant | Identifiant GitHub ou GitLab |
 |---|---|---|---|
-| Étudiant A | | ETU | |
-| Étudiant B | | ETU | |
+| Étudiant A |RAHERIMALALA Mitia| ETU4756 |mitiaanyahrah-commits |
+| Étudiant B |RAKOTOARINORO Maeva | ETU4793 | Evans-tech-create|
 
-Adresse du dépôt public : 
+Adresse du dépôt public : https://github.com/Evans-tech-create/-cantine-s3-RAKOTOARINORO-RAHERIMALALA.git
 
 ---
 
@@ -88,9 +88,9 @@ Cherchez une méthode avec `intdiv` ou avec `%` (le reste de la division), puis 
 
 ### Niveau 1
 
-1. 
-2. 
-3. 
+1. Parce qu'on peut contourner les contrôles du navigateur. Il faut donc aussi vérifier les données côté serveur pour éviter les erreurs.
+2. Dans la requête SQL de R4, avec statut = 'confirmee'. Sans cette condition, les réservations annulées seraient comptées et Mme Hanta pourrait croire que la cantine est complète alors qu'il reste des places.
+3. Cela permet d'afficher les erreurs toujours dans le même ordre. Par exemple, si le nom est vide et le nombre de couverts égal à 0, l'erreur du nom s'affiche d'abord, car R1 est vérifiée en premier.
 
 ### Niveau 2
 
