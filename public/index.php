@@ -25,59 +25,161 @@ Flight::route('GET /', function () {
 // Vos routes sont à ajouter ici, avant Flight::start() (voir ENONCE.md).
 Flight::route('POST /reserver', function () {
 
-    // 1Récuperation des données du formulaire
+
+
+    // 1. Récupérer les données envoyées par le formulaire.
     $donnees = Flight::request()->data->getData();
 
-    // 2Récuperation des valeurs
-
+    // 2. Récupérer les valeurs.
     $client = trim($donnees['client'] ?? '');
-    $menu = $donnees['menu'] ?? '';
-    $couverts = $donnees['couverts'] ?? '';
+    $menu = trim($donnees['menu'] ?? '');
+    $couverts = trim($donnees['couverts'] ?? '');
     $dateDebut = $donnees['date_debut'] ?? '';
     $dateFin = $donnees['date_fin'] ?? '';
     $dateJour = $donnees['date_jour'] ?? '';
-    
-    // 3 Connexion à la base de données
+
+    // 3. Initialiser le message d'erreur.
+    $erreur = null;
+
+    // 4. Se connecter à la base de données.
     $pdo = Database::connexion();
 
-    // 4 Requête SQL
-    $sql = "INSERT INTO reservations
-            (client, menu, couverts, date_debut, date_fin, montant, date_reservation)
-            VALUES
-            (:client, :menu, :couverts, :date_debut, :date_fin, 0, :date_reservation)";
+    // ==========================================
+    // R1 : VALIDATION DES INFORMATIONS
+    // ==========================================
 
-    // 5 Requete PDO
-    $stmt = $pdo->prepare($sql);
+    // 4.1 Vérifier le nom du client.
+    $longueurClient = preg_match_all('/./us', $client);
 
-    // 6 Execution de la requête avec les valeures recuperées
-    $stmt->execute([
-        ':client' => $client,
-        ':menu' => $menu,
-        ':couverts' => (int) $couverts,
-        ':date_debut' => $dateDebut,
-        ':date_fin' => $dateFin,
-        ':date_reservation' => $dateJour
-    ]);
-    // 7 Récupéreation de  la liste actualisée des réservations
+    if ($longueurClient === false || $longueurClient < 1 || $longueurClient > 40) {
+        $erreur = "Le nom du client doit contenir entre 1 et 40 caractères.";
+    }
+
+    // 4.2 Vérifier le nombre de couverts.
+    if ($erreur === null) {
+        $nombreCouverts = filter_var($couverts, FILTER_VALIDATE_INT);
+
+        if ($nombreCouverts === false || $nombreCouverts < 1 || $nombreCouverts > 50) {
+            $erreur = "Le nombre de couverts doit être un entier entre 1 et 50.";
+        }
+    }
+
+    // 4.3 Vérifier que le menu existe.
+    if ($erreur === null) {
+        $stmtMenu = $pdo->prepare(
+            'SELECT COUNT(*) FROM menus WHERE code = :menu'
+        );
+
+        $stmtMenu->execute([
+            ':menu' => $menu
+        ]);
+
+        if ((int) $stmtMenu->fetchColumn() === 0) {
+            $erreur = "Le menu sélectionné n'existe pas.";
+        }
+    }
+    // ==========================================
+// R2 : VALIDATION DES DATES
+// ==========================================
+
+if ($erreur === null) {
+
+    // Vérifier le format et la validité de la date de début.
+    $debut = DateTime::createFromFormat('!Y-m-d', $dateDebut);
+    $erreursDebut = DateTime::getLastErrors();
+
+    if (
+        $debut === false ||
+        ($erreursDebut !== false &&
+            ($erreursDebut['warning_count'] > 0 || $erreursDebut['error_count'] > 0)) ||
+        $debut->format('Y-m-d') !== $dateDebut
+    ) {
+        $erreur = "La date de début est invalide. Format attendu : AAAA-MM-JJ.";
+    }
+
+    // Vérifier le format et la validité de la date de fin.
+    if ($erreur === null) {
+
+        $fin = DateTime::createFromFormat('!Y-m-d', $dateFin);
+        $erreursFin = DateTime::getLastErrors();
+
+        if (
+            $fin === false ||
+            ($erreursFin !== false &&
+                ($erreursFin['warning_count'] > 0 || $erreursFin['error_count'] > 0)) ||
+            $fin->format('Y-m-d') !== $dateFin
+        ) {
+            $erreur = "La date de fin est invalide. Format attendu : AAAA-MM-JJ.";
+        }
+    }
+
+    // Vérifier que la date de fin n'est pas avant la date de début.
+    if ($erreur === null && $fin < $debut) {
+        $erreur = "La date de fin doit être supérieure ou égale à la date de début.";
+    }
+
+    // Vérifier que la réservation ne dépasse pas 5 jours.
+    if ($erreur === null) {
+
+        $duree = $debut->diff($fin)->days + 1;
+
+        if ($duree > 5) {
+            $erreur = "La réservation ne peut pas dépasser 5 jours.";
+        }
+    }
+}
+    // ==========================================
+    // ENREGISTREMENT DE LA RÉSERVATION
+    // ==========================================
+
+    if ($erreur === null) {
+
+        // 5. Préparer la requête SQL.
+        $sql = "INSERT INTO reservations
+                (client, menu, couverts, date_debut, date_fin, montant, date_reservation)
+                VALUES
+                (:client, :menu, :couverts, :date_debut, :date_fin, 0, :date_reservation)";
+
+        $stmt = $pdo->prepare($sql);
+
+        // 6. Exécuter la requête.
+        $stmt->execute([
+            ':client' => $client,
+            ':menu' => $menu,
+            ':couverts' => $nombreCouverts,
+            ':date_debut' => $dateDebut,
+            ':date_fin' => $dateFin,
+            ':date_reservation' => $dateJour
+        ]);
+    }
+
+    // 7. Récupérer la liste actualisée des réservations.
     $reservations = $pdo->query(
         'SELECT * FROM reservations ORDER BY date_debut, id'
     )->fetchAll();
 
-    // 8 Liste des menus
+    // 8. Récupérer la liste des menus.
     $menus = $pdo->query(
         'SELECT code, libelle, prix FROM menus ORDER BY prix'
     )->fetchAll();
 
-    // 9 Affichage de la page d'accueil avec le message de succès
+    // 9. Réafficher la page d'accueil.
     Flight::render('accueil', [
         'reservations' => $reservations,
         'menus' => $menus,
-        'message' => 'Réservation enregistrée avec succès !',
-        'type' => 'succes',
-        'saisie' => [],
+        'message' => $erreur ?? 'Réservation enregistrée avec succès !',
+        'type' => $erreur === null ? 'succes' : 'erreur',
+        'saisie' => [
+            'client' => $client,
+            'menu' => $menu,
+            'couverts' => $couverts,
+            'date_debut' => $dateDebut,
+            'date_fin' => $dateFin
+        ],
         'dateJour' => $dateJour
     ]);
 
-    });
+});
+    
 
 Flight::start();
