@@ -229,7 +229,7 @@ Flight::route('POST /reserver', function () {
                 $montant = intdiv($montantBase * 110, 100);
             }
                             
-                // R6 : RÉDUCTION DE 10 %
+     // R6 : RÉDUCTION DE 10 %
             
                 // Calculer le nombre total de repas.
                 $totalRepas = $nombreCouverts * $nombreJours;
